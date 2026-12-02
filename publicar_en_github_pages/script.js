@@ -1,3 +1,5 @@
+/* Íconos de línea (símbolos del sprite en index.html) */
+function ICO(n, cls) { return '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
 /* =========================================================
    CFE Valles - Frontend (ML backend + OSRM dibujo)
    - Optimización: POST /optimize (multi-start + medoid parking)
@@ -13,6 +15,8 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
 }).addTo(map);
 map.setView([21.9960, -99.0105], 12);
+map.on('zoomend', () => applySeqZoomClass(map));
+applySeqZoomClass(map);
 setTimeout(() => map.invalidateSize(), 60);
 window.addEventListener('resize', () => map.invalidateSize());
 
@@ -20,7 +24,7 @@ window.addEventListener('resize', () => map.invalidateSize());
    2. CONSTANTS & COLORS
    ========================================================= */
 const routeColors = [
-    '#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00',
+    '#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#17becf',
     '#a65628', '#f781bf', '#999999', '#66c2a5', '#fc8d62',
     '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'
 ];
@@ -156,7 +160,7 @@ function setAgency(zonaCode, agenciaName, opts) {
         agencyMarker = L.marker(CFE_START, {
             icon: L.divIcon({
                 className: 'cfe-agency-icon',
-                html: '<div style="background:#003087;color:#fff;border:2px solid #fff;border-radius:10px;padding:4px 8px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35);white-space:nowrap;">🏢 CFE ' + agenciaName + '</div>',
+                html: '<div style="display:inline-flex;align-items:center;gap:6px;background:#0F4A3E;color:#fff;border:2px solid #fff;border-radius:999px;padding:4px 10px 4px 8px;font:600 11px Figtree,Segoe UI,sans-serif;box-shadow:0 6px 14px -4px rgba(16,36,31,.55);white-space:nowrap;"><span style="width:8px;height:8px;border-radius:50%;background:#5fd39b;box-shadow:0 0 0 3px rgba(95,211,155,.35)"></span>CFE ' + agenciaName + '</div>',
                 iconSize: [130, 28],
                 iconAnchor: [65, 14]
             }),
@@ -234,11 +238,36 @@ function buildAgencySelectors() {
     if (btnProd) {
         btnProd.onclick = () => {
             const code = agencyCode(selZona.value, selAgencia.value);
-            const url = 'dashboard.html' + (code ? '?zona=' + encodeURIComponent(code) : '');
-            window.open(url, '_blank', 'noopener');
+            const url = 'dashboard.html?v=' + Date.now() + (code ? '&zona=' + encodeURIComponent(code) : '');
+            // Misma pestaña: así la flecha ← del navegador regresa a esta ventana con la ruta que tenías
+            location.href = url;
         };
     }
 }
+
+/* Desde el tablero de productividad: "Abrir en el optimizador" deja el nombre del Detallado en
+   sessionStorage y regresa aquí; se descarga del servidor y se carga como si se hubiera subido. */
+async function abrirDetalladoPendiente() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem('cfe_abrir_detallado') || 'null'); } catch (e) { p = null; }
+    if (!p || !p.archivo) return;
+    try { sessionStorage.removeItem('cfe_abrir_detallado'); } catch (e) { }
+    if (Date.now() - (p.t || 0) > 10 * 60 * 1000) return;   // pedido viejo: ignorar
+    try {
+        const res = await fetch('/ml/detallado?archivo=' + encodeURIComponent(p.archivo));
+        if (!res.ok) {
+            let msg = 'HTTP ' + res.status;
+            try { msg = (await res.json()).detail || msg; } catch (e) { }
+            alert('No se pudo abrir la ruta ' + (p.ruta || '') + ': ' + msg);
+            return;
+        }
+        const blob = await res.blob();
+        await handleFile(new File([blob], p.archivo, { type: blob.type }));
+    } catch (e) {
+        alert('No se pudo abrir la ruta ' + (p.ruta || '') + ': ' + (e.message || e));
+    }
+}
+window.addEventListener('pageshow', () => { setTimeout(abrirDetalladoPendiente, 300); });
 
 /** Cambia los selectores a la agencia del archivo (según la Cuenta) sin mover el mapa. */
 function syncAgencyFromCode(code) {
@@ -361,7 +390,7 @@ function renderDecisionPanel(result) {
     const histRows = hist.map(h => {
         const who = String(h.lecturista || '').replace(/"/g, '');
         const extra = (h.vs_mejor_min && h.vs_mejor_min > 0) ? ` <span style="color:#b45309;">(+${h.vs_mejor_min})</span>` : '';
-        return `<tr title="${who}" style="${h.es_base ? 'background:#fff7ed;font-weight:600;' : ''}">
+        return `<tr title="${who}" style="${h.es_base ? 'background:#eef6f1;font-weight:600;' : ''}">
             <td style="padding:5px 6px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">${h.es_base ? '★ ' : ''}${fmtv(h.mes)}${h.tarea ? ' · ' + h.tarea : ''}</td>
             <td style="${tdR}">${fmtv(h.real_total_min)}</td>
             <td style="${tdR}">${h.pausas_n != null ? h.pausas_n + ' / ' + fmtv(h.pausas_min) : '—'}</td>
@@ -378,7 +407,7 @@ function renderDecisionPanel(result) {
           <div style="overflow-x:auto;margin-bottom:6px;">
           <table style="width:100%;border-collapse:collapse;font-size:0.76rem;">
             <thead>
-              <tr style="background:#eef6f3;color:#1F5B51;">
+              <tr style="background:#eef6f3;color:#0F4A3E;">
                 <th style="text-align:left;padding:5px 6px;">Mes · tarea</th>
                 <th style="text-align:right;padding:5px 6px;">Total real</th>
                 <th style="text-align:right;padding:5px 6px;">Pausas n/min</th>
@@ -398,11 +427,52 @@ function renderDecisionPanel(result) {
     const warns = Array.isArray(d.warnings) ? d.warnings : [];
     const warnHtml = warns.length ? warns.map(w => `
       <div style="margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:0.82rem;line-height:1.45;">${w}</div>`).join('') : '';
-    el.innerHTML = warnHtml + `
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    // Mejor marca de la ruta (memoria del mejor recorrido)
+    const mr = d.mejor_recorrido;
+    let mejorHtml = '';
+    if (mr && mr.real_sin_pausas_min) {
+        const dif = mr.diferencia_min;
+        const difTxt = (dif == null) ? '' : (dif <= 0
+            ? `<span style="color:#047857;font-weight:700;">${Math.abs(dif).toFixed(0)} min menos</span> que ese orden`
+            : `<span style="color:#b45309;font-weight:700;">${dif.toFixed(0)} min más</span> que ese orden`);
+        mejorHtml = `
+      <div style="margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid #cce3dc;background:#f6fbf9;font-size:0.82rem;color:#334155;line-height:1.5;">
+        <div style="font-weight:700;color:#0F4A3E;margin-bottom:4px;">${ICO('trophy')} Mejor marca de esta ruta</div>
+        <div>${esc(mr.mes)}${mr.lecturista ? ' · ' + esc(String(mr.lecturista).toLowerCase().replace(/\b\w/g, c => c.toUpperCase())) : ''}:
+          <strong>${Number(mr.real_sin_pausas_min).toFixed(0)} min</strong> sin pausas
+          ${mr.real_total_min ? `(${Number(mr.real_total_min).toFixed(0)} min con pausas)` : ''}
+          ${mr.seg_por_servicio ? ` · ${mr.seg_por_servicio} s por servicio` : ''}
+          ${mr.n_meses_comparados ? ` · mejor de ${mr.n_meses_comparados} mes(es)` : ''}.</div>
+        ${mr.orden_con_modelo_min ? `<div style="margin-top:4px;">Ese orden con los servicios de hoy: <strong>${Number(mr.orden_con_modelo_min).toFixed(0)} min</strong>
+          · Propuesta: <strong>${Number(mr.propuesta_min).toFixed(0)} min</strong>${difTxt ? ' → ' + difTxt : ''}.</div>` : ''}
+      </div>`;
+    }
+    // Servicios aislados
+    const ais = Array.isArray(d.aislados) ? d.aislados : [];
+    const aisHtml = ais.length ? `
+      <div style="margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;font-size:0.82rem;line-height:1.45;">
+        <div style="font-weight:700;margin-bottom:4px;">${ICO('pin')} Servicios aislados (${ais.reduce((a, g) => a + (g.servicios || []).length, 0)})</div>
+        ${ais.map(g => `<div style="margin:6px 0;">
+            <strong>${(g.servicios || []).map(x => esc(x.direccion || x.rpu)).join(', ')}</strong>
+            ${(g.servicios || [])[0] && g.servicios[0].posicion_en_ruta ? ` <span style="color:#7c2d12;">(lectura #${g.servicios[0].posicion_en_ruta})</span>` : ''}<br>
+            ${esc(g.sugerencia)}</div>`).join('')}
+      </div>` : '';
+    try {
+        if (window._aisladosLayer) { map.removeLayer(window._aisladosLayer); }
+        window._aisladosLayer = L.layerGroup();
+        ais.forEach(g => (g.servicios || []).forEach(x => {
+            L.circleMarker([x.lat, x.lon], { radius: 11, color: '#10241f', weight: 3, fill: false, dashArray: '4 3' })
+                .addTo(window._aisladosLayer)
+                .bindTooltip(`Aislado: ${esc(x.direccion || x.rpu)} · ${g.distancia_m} m del resto`, { direction: 'top' });
+        }));
+        if (ais.length) window._aisladosLayer.addTo(map);
+    } catch (e) { console.warn(e); }
+    el.innerHTML = warnHtml + aisHtml + mejorHtml + `
       <details class="cfe-collapsible" style="margin-top:12px;border-radius:14px;border:1px solid #cce3dc;background:linear-gradient(180deg,#f6fbf9,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden;">
-        <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#1F5B51;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
+        <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#0F4A3E;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
           <span style="display:flex;align-items:center;gap:8px;">
-            <span aria-hidden="true">📋</span>
+            ${ICO('list')}
             <span>¿Cómo se eligió esta ruta?</span>
           </span>
           <span class="cfe-chevron" style="font-size:0.75rem;color:#64748b;transition:transform .2s;">▼</span>
@@ -419,7 +489,7 @@ function renderDecisionPanel(result) {
           <div style="font-size:0.8rem;color:#64748b;margin-bottom:4px;">Opciones comparadas (lectura estimada)</div>
           <table style="width:100%;border-collapse:collapse;font-size:0.8rem;margin-bottom:10px;">
             <thead>
-              <tr style="background:#eef6f3;color:#1F5B51;">
+              <tr style="background:#eef6f3;color:#0F4A3E;">
                 <th style="text-align:left;padding:6px 8px;">Opción</th>
                 <th style="text-align:right;padding:6px 8px;">Min</th>
                 <th style="text-align:right;padding:6px 8px;">Saltos largos</th>
@@ -470,9 +540,9 @@ function renderSpatialPanel(result) {
 
     el.innerHTML = `
       <details class="cfe-collapsible" open style="margin-top:10px;border-radius:14px;border:1px solid #d4e8e2;background:linear-gradient(145deg,#f7fcfa,#fff);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05);">
-        <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#1F5B51;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
+        <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#0F4A3E;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
           <span style="display:flex;align-items:center;gap:8px;">
-            <span aria-hidden="true">📐</span>
+            ${ICO('map')}
             <span>Territorio y densidad de la ruta</span>
           </span>
           <span class="cfe-chevron" style="transition:transform .2s;color:#64748b;font-size:0.75rem;">▼</span>
@@ -516,7 +586,7 @@ function drawInterClusterEdges(result, nodes) {
         if (!a || !b) return;
         const latlngs = [[a.lat, a.lon], [b.lat, b.lon]];
         L.polyline(latlngs, {
-            color: '#b45309',
+            color: '#475467',
             weight: 3,
             opacity: 0.75,
             dashArray: '8 6',
@@ -546,31 +616,31 @@ function renderBreakdownPanel(trips) {
       <details class="cfe-collapsible" style="margin-top:10px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05);">
         <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#0f172a;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
           <span style="display:flex;align-items:center;gap:8px;">
-            <span aria-hidden="true">ℹ️</span>
+            ${ICO('info')}
             <span>Más información sobre estos números</span>
           </span>
           <span class="cfe-chevron" style="font-size:0.75rem;color:#64748b;transition:transform .2s;">▼</span>
         </summary>
         <div style="padding:0 16px 14px 16px;border-top:1px solid #e2e8f0;font-size:0.86rem;color:#334155;line-height:1.5;">
           <div style="margin:10px 0 8px;">
-            <strong style="color:#1d4ed8;">🚗 Kilómetros en vehículo (${vehKm.toFixed(1)} km)</strong><br/>
+            <strong style="color:#2f6fb0;">${ICO('car')} Kilómetros en vehículo (${vehKm.toFixed(1)} km)</strong><br/>
             Incluyen sobre todo la <strong>ida y el regreso entre la oficina CFE y el punto donde se deja la camioneta (parking)</strong>.
             No significa que el lecturista recorra toda la ruta manejando entre cada medidor.
           </div>
           <div style="margin-bottom:8px;">
-            <strong style="color:#047857;">🚶 Kilómetros a pie (${walkKm.toFixed(2)} km)</strong><br/>
+            <strong style="color:#0F4A3E;">${ICO('walk')} Kilómetros a pie (${walkKm.toFixed(2)} km)</strong><br/>
             Es el recorrido caminando <strong>entre medidores</strong>, a partir del parking, siguiendo el orden de visita propuesto.
           </div>
           <div style="margin-bottom:8px;">
-            <strong style="color:#b45309;">📖 Tiempo de lectura (~${lec.toFixed(0)} min)</strong><br/>
+            <strong style="color:#b45309;">${ICO('gauge')} Tiempo de lectura (~${lec.toFixed(0)} min)</strong><br/>
             Estimación de atender los servicios (modelo + historial). Es la parte “de campo” en la colonia.
           </div>
           <div style="margin-bottom:8px;">
-            <strong style="color:#7c3aed;">🏢 Traslado CFE (~${cfe.toFixed(0)} min)</strong><br/>
+            <strong style="color:#c23d0c;">${ICO('building')} Traslado CFE (~${cfe.toFixed(0)} min)</strong><br/>
             Tiempo orientativo de ir/volver respecto a la oficina o tramos en vehículo ligados a CFE ↔ parking.
           </div>
           <div>
-            <strong>⏱️ Total orientativo (~${totalMin.toFixed(0)} min)</strong> = lectura + traslado CFE.
+            <strong>${ICO('timer')} Total orientativo (~${totalMin.toFixed(0)} min)</strong> = lectura + traslado CFE.
             Sirve para planear el día; <em>no</em> es el registro oficial de productividad.
           </div>
         </div>
@@ -608,12 +678,7 @@ function setUserParkingFromNode(node, props) {
     };
     clearUserParkingMarker();
     window._userParkingMarker = L.marker([node.lat, node.lon], {
-        icon: L.divIcon({
-            className: 'cfe-user-parking',
-            html: '<div style="background:#1d4ed8;color:#fff;border:2px solid #fff;border-radius:12px;padding:5px 10px;font-size:12px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap;">🅿️ Mi parking</div>',
-            iconSize: [110, 30],
-            iconAnchor: [55, 15]
-        }),
+        icon: makeParkingIcon('Mi parking'),
         zIndexOffset: 2000
     }).addTo(map);
     const lab = window.userParking.rpu || window.userParking.medidor || 'punto elegido';
@@ -623,7 +688,7 @@ function setUserParkingFromNode(node, props) {
         '<br/><small>' + node.lat.toFixed(5) + ', ' + node.lon.toFixed(5) + '</small>'
     );
     updateParkingPanelUI();
-    console.log('🅿️ Parking usuario:', window.userParking);
+    console.log('Parking usuario:', window.userParking);
 }
 
 function updateParkingPanelUI() {
@@ -677,10 +742,10 @@ function renderParkingPanel() {
     }
     el.style.display = 'block';
     el.innerHTML = `
-      <details class="cfe-collapsible" open style="margin-top:10px;border-radius:14px;border:1px solid #dbeafe;background:linear-gradient(145deg,#eff6ff,#fff);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05);">
-        <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#1e40af;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
+      <details class="cfe-collapsible" open style="margin-top:10px;border-radius:14px;border:1px solid #d4e8e2;background:linear-gradient(145deg,#f7fcfa,#fff);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05);">
+        <summary style="list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:#0f4a3e;font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none;">
           <span style="display:flex;align-items:center;gap:8px;">
-            <span aria-hidden="true">🅿️</span>
+            <span class="pk-badge" aria-hidden="true">P</span>
             <span>Punto de camioneta (parking)</span>
           </span>
           <span class="cfe-chevron" style="transition:transform .2s;color:#64748b;font-size:0.75rem;">▼</span>
@@ -699,15 +764,15 @@ function renderParkingPanel() {
             <span><strong>Yo elijo en el mapa</strong><br/>
             <span style="color:#64748b;font-size:0.8rem;">Haz clic en un medidor; la ruta empezará y terminará cerca de ese punto.</span></span>
           </label>
-          <div id="parkPickHint" style="display:none;margin:8px 0;padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:0.82rem;">
-            👆 Se muestran todos los medidores sueltos. Haz <strong>clic en un círculo de color</strong> (no en las bolas verdes). Zoom si hace falta.
+          <div id="parkPickHint" style="display:none;margin:8px 0;padding:8px 10px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.82rem;">
+            ${ICO('pointer')} Se muestran todos los medidores sueltos. Haz <strong>clic en un círculo de color</strong> (no en las bolas verdes). Zoom si hace falta.
           </div>
           <div id="parkUserInfo" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;"></div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
             <button type="button" id="btnClearUserPark" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:0.82rem;">
               Quitar mi parking
             </button>
-            <button type="button" id="btnOptimizeWithPark" style="padding:8px 12px;border-radius:10px;border:none;background:#1d4ed8;color:#fff;cursor:pointer;font-size:0.82rem;font-weight:600;">
+            <button type="button" id="btnOptimizeWithPark" style="padding:8px 12px;border-radius:10px;border:none;background:#10241f;color:#fff;cursor:pointer;font-size:0.82rem;font-weight:600;">
               Generar ruta con esta opción
             </button>
           </div>
@@ -977,7 +1042,7 @@ function getColor(anomRaw) {
     if (!a || a === '-' || a === '—') return '#1f78b4';
     if (a.includes('SERVICIO SIN USO')) return '#e41a1c';
     if (a.includes('NO HAY MEDIDOR')) return '#7f7f7f';
-    if (a.includes('CASA CERRADA')) return '#ff7f00';
+    if (a.includes('CASA CERRADA')) return '#c99a06';
     if (a.includes('COMUNICACION INTERRUMPIDA')) return '#6a3d9a';
     if (a.includes('ERROR AL INTERROGAR')) return '#e377c2';
     if (a.includes('FUERA DE RUTA')) return '#a6cee3';
@@ -1039,19 +1104,22 @@ function isSinUsoAlert(alerts) {
 function formatReincidentPopup(alerts) {
     if (!alerts || !alerts.length) return '';
     const a = alerts[0];
-    const anom = a.anomalia || a.alerta || 'Reincidente';
-    const ciclos = (a.ciclos && a.ciclos.length) ? a.ciclos.join(', ') : '';
+    const anom = String(a.anomalia || a.alerta || 'Reincidente').split('|')[0].trim();
+    const ciclos = (a.ciclos && a.ciclos.length) ? a.ciclos.map(_cicloLbl).join(', ') : '';
     const n = a.n || a.n_apariciones || (a.ciclos ? a.ciclos.length : alerts.length);
     const sinUso = isSinUsoAlert(alerts);
-    const color = sinUso ? '#b91c1c' : '#b45309';
-    let html = `<br><div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:${sinUso ? '#fef2f2' : '#fffbeb'};border:1px solid ${color}">`;
-    html += `<b style="color:${color}">⚠️ REINCIDENTE${sinUso ? ' · SERVICIO SIN USO' : ''}</b>`;
-    html += `<br><span style="color:${color}">${anom}</span>`;
-    if (n) html += `<br><small>Visto en ${n} ciclo(s)</small>`;
-    if (ciclos) html += `<br><small>Ciclos: ${ciclos}</small>`;
-    if (sinUso) {
-        html += `<br><small>Casa posiblemente deshabitada — confirmar y reportar a comercial si aplica.</small>`;
+    let html = `<div class="sp-alert ${sinUso ? 'is-bad' : 'is-warn'}">`;
+    html += `<div class="sa-title">${ICO('alert')}<span>Reincidente${sinUso ? ' · sin uso' : ''}</span></div>`;
+    html += `<div class="sa-body">${_escH(anom.charAt(0) + anom.slice(1).toLowerCase())}${n ? ` en <b>${n} ${n == 1 ? 'ciclo' : 'ciclos seguidos'}</b>` : ''}${ciclos ? ` (${_escH(ciclos)})` : ''}.</div>`;
+    if (a.huecos && a.huecos.length) {
+        const sinDet = a.huecos.filter(h => h.motivo === 'sin_detallado').map(h => _cicloLbl(h.ciclo));
+        const sinLec = a.huecos.filter(h => h.motivo !== 'sin_detallado').map(h => _cicloLbl(h.ciclo));
+        const partes = [];
+        if (sinDet.length) partes.push(`no hay Detallado de ${sinDet.join(', ')}`);
+        if (sinLec.length) partes.push(`no se leyó en ${sinLec.join(', ')}`);
+        html += `<div class="sa-hint">Ojo: ${_escH(partes.join(' y '))}; no se pudo confirmar ese ciclo.</div>`;
     }
+    if (sinUso) html += `<div class="sa-hint">Casa posiblemente deshabitada. Confirmar y reportar a comercial si aplica.</div>`;
     html += '</div>';
     return html;
 }
@@ -1303,7 +1371,7 @@ function parseCSV(file) {
 /**
  * Filas como objetos, buscando la fila de encabezados (la que tiene "Rpu"): el Detallado trae
  * 1-3 renglones de título antes. Las celdas numéricas se leen como número (sin formato), así un
- * RPU 943010600288 no se convierte en "9.43011E+11".
+ * RPU 940000000123 no se convierte en "9.43011E+11".
  */
 function sheetRowsWithHeader(ws) {
     const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true, blankrows: false });
@@ -1326,7 +1394,7 @@ function sheetRowsWithHeader(ws) {
 
 /**
  * RPU como lo maneja CFE (12 dígitos de texto).
- *   943010600288 · "943010600288" · "943010600288.0" → "943010600288"
+ *   940000000123 · "940000000123" · "940000000123.0" → "940000000123"
  *   "9.43011E+11" → los últimos dígitos ya se perdieron (Excel lo guardó así): lossy = true
  */
 function normRpu(v) {
@@ -1370,15 +1438,15 @@ function summarizeCuentas(cuentas) {
 }
 
 const POB_STYLE = {
-    'urbana': { bg: '#eff6ff', fg: '#1d4ed8', icon: '🏙️' },
-    'media urbana': { bg: '#fffbeb', fg: '#b45309', icon: '🏘️' },
-    'rural': { bg: '#ecfdf5', fg: '#047857', icon: '🌾' }
+    'urbana': { bg: '#eaf1f9', fg: '#2f6fb0', icon: ICO('building') },
+    'media urbana': { bg: '#fdf3e2', fg: '#a0620f', icon: ICO('home') },
+    'rural': { bg: '#e4efe9', fg: '#0F4A3E', icon: ICO('sprout') }
 };
 function pobLabel(p) { return p ? p.charAt(0).toUpperCase() + p.slice(1) : '—'; }
 /** Etiqueta "🌾 Rural · Cuenta 20 (64 %) / C4 (36 %) · 26 medidores/km²" */
 function poblacionBadgeHtml(info) {
     if (!info || !info.poblacion) return '';
-    const st = POB_STYLE[info.poblacion] || { bg: '#f1f5f9', fg: '#334155', icon: '📍' };
+    const st = POB_STYLE[info.poblacion] || { bg: '#f1f5f9', fg: '#334155', icon: ICO('pin') };
     const tipos = info.tipos_cuenta || info.tipos || {};
     const tot = Object.values(tipos).reduce((a, b) => a + b, 0) || 1;
     const tTxt = Object.keys(tipos).slice(0, 3).map(k => `${k} (${Math.round(100 * tipos[k] / tot)} %)`).join(' / ');
@@ -1744,17 +1812,12 @@ async function buildTripsFromOrder(orderedNodes, dayIndex = 0, onProgress = null
     trip.parkings.push(mainParking);
 
     L.marker([mainParking.lat, mainParking.lon], {
-        icon: L.divIcon({
-            className: '',
-            html: `<div style="background:#fff;border:2px solid #e74c3c;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#e74c3c;box-shadow:0 1px 4px rgba(0,0,0,.35)">P</div>`,
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
-        })
-    }).addTo(layer).bindTooltip('Parking (medoid)', { direction: 'top' });
+        icon: makeParkingIcon(), zIndexOffset: 500
+    }).addTo(layer).bindTooltip('Parking de la camioneta', { direction: 'top' });
 
     // --- Ida CFE → parking (sí cuenta) ---
     L.circleMarker(CFE_START, {
-        radius: 8, color: '#003087', fillColor: '#003087', fillOpacity: 1, weight: 2
+        radius: 8, color: '#0F4A3E', fillColor: '#0F4A3E', fillOpacity: 1, weight: 2
     }).addTo(layer).bindTooltip('CFE', { permanent: false });
 
     const vehiclePath = [CFE_START.slice()];
@@ -1796,7 +1859,7 @@ async function buildTripsFromOrder(orderedNodes, dayIndex = 0, onProgress = null
                 const toLL = here.slice();
                 // 1) Al instante
                 const pl = L.polyline([fromLL, toLL], {
-                    color: '#ff7f00', weight: 3, opacity: 0.9, dashArray: '6 4'
+                    color: '#10241f', weight: 3, opacity: 0.9, dashArray: '6 4'
                 }).addTo(layer);
                 const seg = { from: fromLL, to: toLL, line: [fromLL, toLL], _layer: pl };
                 trip.walkSegments.push(seg);
@@ -1836,14 +1899,10 @@ async function buildTripsFromOrder(orderedNodes, dayIndex = 0, onProgress = null
             icon: makeSeqIcon(seqNum, anomColor, reinHere, sinUsoHere)
         }).addTo(layer)
             .bindTooltip(
-                `${seqNum}. ${rpuHere}` + (reinHere ? ' ⚠ REINCIDENTE' : ''),
+                `#${seqNum} · RPU ${rpuHere}` + (reinHere ? ' · reincidente' : ''),
                 { direction: 'top' }
             )
-            .bindPopup(
-                `<b>#${seqNum}</b><br>RPU: ${rpuHere}<br>${pr.Nombre || ''}<br>${pr.Direccion || ''}`
-                + `<br><small>${pr.Anomalia || 'Sin anomalía'}</small>`
-                + formatReincidentPopup(alertsHere)
-            );
+            .bindPopup(svcPopupHtml(seqNum, pr, rpuHere, alertsHere), SVC_POPUP_OPTS);
 
         trip.points.push({
             ...p,
@@ -1873,7 +1932,7 @@ async function buildTripsFromOrder(orderedNodes, dayIndex = 0, onProgress = null
                 to: [mainParking.lat, mainParking.lon]
             });
             L.polyline([prevLL, [mainParking.lat, mainParking.lon]], {
-                color: '#ff7f00', weight: 3, opacity: 0.7, dashArray: '6 4'
+                color: '#10241f', weight: 3, opacity: 0.7, dashArray: '6 4'
             }).addTo(layer);
         } else {
             const drive = await osrmEdge(prevLL, [mainParking.lat, mainParking.lon]);
@@ -1948,32 +2007,69 @@ function clearTrips() {
 }
 
 function makeSeqIcon(num, anomColor, reincidente, sinUso) {
-    let border = '2px solid #fff';
-    let shadow = '0 1px 5px rgba(0,0,0,0.45)';
-    let badge = '';
-    if (sinUso) {
-        border = '3px solid #b91c1c';
-        shadow = '0 0 0 2px #fecaca, 0 1px 5px rgba(0,0,0,0.45)';
-        badge = '<span style="position:absolute;top:-6px;right:-6px;font-size:10px;line-height:1">⚠</span>';
-    } else if (reincidente) {
-        border = '3px solid #f59e0b';
-        shadow = '0 0 0 2px #fde68a, 0 1px 5px rgba(0,0,0,0.45)';
-        badge = '<span style="position:absolute;top:-6px;right:-6px;font-size:10px;line-height:1">⚠</span>';
-    }
+    const normal = !anomColor || anomColor === '#1f78b4';
+    const cls = sinUso ? ' is-sinuso' : (reincidente ? ' is-rein' : '');
+    const bg = normal ? '' : `style="--c:${anomColor}"`;
     return L.divIcon({
-        className: '',
-        html: `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${anomColor || '#1f78b4'};border:${border};box-shadow:${shadow};color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;">${num}${badge}</div>`,
-        iconSize: [26, 26],
-        iconAnchor: [13, 13]
+        className: 'seq-wrap',
+        html: `<div class="seq-pin${normal ? '' : ' is-anom'}${cls}" ${bg}><span>${num}</span></div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
     });
 }
 
-function makeParkingIcon() {
+/* Tamaño de los puntos según el zoom: lejos = puntitos, cerca = número */
+function applySeqZoomClass(m) {
+    try {
+        const z = m.getZoom(), el = m.getContainer();
+        el.classList.toggle('seq-z-lo', z <= 16);
+        el.classList.toggle('seq-z-mid', z === 17);
+        el.classList.toggle('seq-z-hi', z >= 18);
+    } catch (e) { }
+}
+
+const _escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function _cicloLbl(c) {
+    const s = String(c || '');
+    const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    return /^\d{6}$/.test(s) ? `${M[+s.slice(4, 6) - 1] || s.slice(4, 6)} ${s.slice(2, 4)}` : s;
+}
+
+/** Tarjeta de información de un servicio en la ruta */
+function svcPopupHtml(num, pr, rpu, alerts) {
+    pr = pr || {};
+    const anom = String(pr.Anomalia || '').trim();
+    const parts = anom.split('|').map(t => t.trim()).filter(Boolean);
+    const main = parts[0] || '';
+    const rest = parts.slice(1).join(' · ');
+    const c = getColor(anom);
+    const med = pr.CodigoMedidor || pr.Medidor || '';
+    let h = `<div class="svc-pop">`;
+    h += `<div class="sp-head"><span class="sp-num">${_escH(num)}</span>`;
+    h += main
+        ? `<span class="sp-status" style="--c:${c}">${_escH(main.charAt(0) + main.slice(1).toLowerCase())}</span>`
+        : `<span class="sp-status is-ok">Sin anomalía</span>`;
+    h += `</div>`;
+    if (pr.Nombre) h += `<div class="sp-name">${_escH(pr.Nombre)}</div>`;
+    if (pr.Direccion) h += `<div class="sp-addr">${ICO('pin')}<span>${_escH(pr.Direccion)}</span></div>`;
+    h += `<div class="sp-grid"><div><small>RPU</small><b>${_escH(rpu || '—')}</b></div>`;
+    h += `<div><small>Medidor</small><b>${_escH(med || '—')}</b></div></div>`;
+    if (rest && rest.toUpperCase().replace(/CAUSA CC:/, '').trim() !== main.toUpperCase()) h += `<div class="sp-note">${_escH(rest)}</div>`;
+    h += formatReincidentPopup(alerts);
+    h += `</div>`;
+    return h;
+}
+const SVC_POPUP_OPTS = { className: 'svc-popup', maxWidth: 320, minWidth: 260, autoPanPadding: [30, 30] };
+
+function makeParkingIcon(label) {
+    const lab = label ? `<span class="pk-label">${label}</span>` : '';
     return L.divIcon({
-        className: '',
-        html: `<div style="font-size:20px;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.55));line-height:1;">🅿️</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        className: 'pk-wrap' + (label ? ' has-label' : ''),
+        html: `<div class="pk-pin"><span>P</span></div>${lab}`,
+        iconSize: label ? [130, 40] : [34, 40],
+        iconAnchor: [17, 38],
+        tooltipAnchor: [0, -38],
+        popupAnchor: [0, -38]
     });
 }
 
@@ -2003,7 +2099,7 @@ function renderTrips(data) {
                     ? seg.line
                     : [seg.from, seg.to];
                 L.polyline(line, {
-                    color: '#ff7f00', weight: 3, opacity: 0.85, dashArray: '6, 8'
+                    color: '#10241f', weight: 3, opacity: 0.85, dashArray: '6, 8'
                 }).addTo(wg);
             });
         }
@@ -2020,14 +2116,10 @@ function renderTrips(data) {
                 const marker = L.marker([p.lat, p.lon], {
                     icon: makeSeqIcon(num, anomColor, rein, sinUso)
                 });
-                marker.bindPopup(
-                    `<b>#${num}</b><br>RPU: ${pr.Rpu || p.rpu || ''}<br>${pr.Nombre || ''}<br>${pr.Direccion || ''}`
-                    + `<br><small>${pr.Anomalia || 'Sin anomalía'}</small>`
-                    + formatReincidentPopup(alerts)
-                );
+                marker.bindPopup(svcPopupHtml(num, pr, pr.Rpu || p.rpu || '', alerts), SVC_POPUP_OPTS);
                 if (rein) {
                     marker.bindTooltip(
-                        `#${num} ⚠ ` + (sinUso ? 'SIN USO reincidente' : 'Reincidente'),
+                        `#${num} · ` + (sinUso ? 'sin uso, reincidente' : 'reincidente'),
                         { direction: 'top' }
                     );
                 }
@@ -2072,26 +2164,22 @@ function renderTrips(data) {
             const src = t.orderSource ? String(t.orderSource) : 'ML + OSRM';
 
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid #eee;';
+            row.className = 'day-card';
+            const lecDay = (t.lecturaMin != null ? t.lecturaMin : t.timeMin || 0);
             row.innerHTML = `
-            <input type="checkbox" data-day="${dayNum}" checked style="margin-top:4px;width:16px;height:16px;cursor:pointer;">
-            <div style="flex:1;font-size:0.92rem;line-height:1.35;">
-                <div style="font-weight:700;color:#0f172a;">
-                    <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dayColor};margin-right:6px;"></span>
-                    Día ${dayNum}
-                    <span style="font-weight:500;color:#64748b;"> ${pts} pts</span>
-                </div>
-                <div style="color:#334155;margin-top:4px;font-size:0.86rem;">
-                    <div>🚗 Vehículo (CFE ↔ parking, ida y vuelta): <strong>${km} km</strong></div>
-                    <div>🚶 A pie entre medidores: <strong>${walk} km</strong></div>
-                    <div>⏱️ Total orientativo del día: <strong>${mins} min</strong></div>
-                </div>
-                <div style="color:#64748b;font-size:0.82rem;margin-top:4px;">
-                    📖 Lectura en campo: ${(t.lecturaMin != null ? t.lecturaMin : t.timeMin).toFixed(0)} min
-                    ${t.trasladoCfeMin != null ? ' · 🏢 Traslado oficina CFE: ' + t.trasladoCfeMin.toFixed(0) + ' min' : ''}
-                </div>
-                <div style="color:#1F5B51;font-size:0.8rem;margin-top:4px;">📋 ${friendlyOrderLabel(src)}</div>
-            </div>`;
+            <label class="dc-head">
+                <input type="checkbox" data-day="${dayNum}" checked>
+                <span class="dc-dot" style="background:${dayColor}"></span>
+                <span class="dc-title">Día ${dayNum}</span>
+                <span class="dc-pts">${pts} pts</span>
+            </label>
+            <div class="dc-stats">
+                <div title="Vehículo (CFE ↔ parking, ida y vuelta)">${ICO('car')}<b>${km}</b><small>km vehículo</small></div>
+                <div title="A pie entre medidores">${ICO('walk')}<b>${walk}</b><small>km a pie</small></div>
+                <div title="Total orientativo del día">${ICO('timer')}<b>${mins}</b><small>min total</small></div>
+            </div>
+            <div class="dc-split"><span>${ICO('gauge')} Lectura en campo ${lecDay.toFixed(0)} min</span>${t.trasladoCfeMin != null ? '<span>' + ICO('building') + ' Traslado oficina CFE ' + t.trasladoCfeMin.toFixed(0) + ' min</span>' : ''}</div>
+            <div class="dc-order">${ICO('list')} ${friendlyOrderLabel(src)}</div>`;
             const chk = row.querySelector('input[type="checkbox"]');
             chk.addEventListener('change', (e) => {
                 const layer = tripLayers.get(dayNum);
@@ -2111,11 +2199,25 @@ function renderTrips(data) {
     if (summaryTrips) {
         const lec = trips.reduce((s, t) => s + (t.lecturaMin != null ? t.lecturaMin : t.timeMin || 0), 0);
         const cfe = trips.reduce((s, t) => s + (t.trasladoCfeMin || 0), 0);
-        summaryTrips.innerHTML =
-            `<div><strong>${trips.length}</strong> viaje(s) · <strong>${totalPts}</strong> puntos</div>
-             <div style="margin-top:4px;">🚗 Vehículo <strong>${totalKm.toFixed(1)} km</strong> <span style="color:#64748b;">(principalmente ida/vuelta CFE ↔ parking)</span></div>
-             <div>🚶 A pie <strong>${totalWalkKm.toFixed(2)} km</strong> <span style="color:#64748b;">(entre medidores en la ruta)</span></div>
-             <div>📖 Lectura <strong>${lec.toFixed(0)} min</strong> · 🏢 CFE <strong>${cfe.toFixed(0)} min</strong> · ⏱️ Total <strong>${totalMin.toFixed(0)} min</strong></div>`;
+        const CAP = 390, tot = totalMin || (lec + cfe);
+        const escala = Math.max(CAP, tot) || 1;
+        summaryTrips.innerHTML = `
+          <div class="trip-sum">
+            <div class="ts-head"><span><b>${trips.length}</b> viaje(s)</span><span><b>${totalPts}</b> puntos</span></div>
+            <div class="ts-hero">
+              <span class="ts-lbl">${ICO('timer')} Total orientativo</span>
+              <span class="ts-big">${tot.toFixed(0)}<small>min</small></span>
+              <div class="ts-bar" role="img" aria-label="Lectura ${lec.toFixed(0)} min y traslado CFE ${cfe.toFixed(0)} min, tope ${CAP} min por día">
+                <i class="lec" style="width:${(100 * lec / escala).toFixed(1)}%"></i><i class="cfe" style="width:${(100 * cfe / escala).toFixed(1)}%"></i>
+                <span class="cap" style="left:${(100 * CAP / escala).toFixed(1)}%"></span>
+              </div>
+              <div class="ts-legend"><span><i class="lec"></i>Lectura ${lec.toFixed(0)} min</span><span><i class="cfe"></i>Traslado CFE ${cfe.toFixed(0)} min</span><span class="ts-cap">tope ${CAP} min/día${trips.length > 1 ? ' · ' + trips.length + ' días' : ''}</span></div>
+            </div>
+            <div class="ts-grid">
+              <div class="ts-tile">${ICO('car')}<span class="ts-lbl">Vehículo</span><b>${totalKm.toFixed(1)}<small> km</small></b><span class="ts-note">principalmente ida/vuelta CFE ↔ parking</span></div>
+              <div class="ts-tile">${ICO('walk')}<span class="ts-lbl">A pie</span><b>${totalWalkKm.toFixed(2)}<small> km</small></b><span class="ts-note">entre medidores en la ruta</span></div>
+            </div>
+          </div>`;
         renderBreakdownPanel(trips);
     }
 
@@ -2747,29 +2849,45 @@ function drawSegmentLine(step) {
         : [[carMarker ? carMarker.getLatLng().lat : CFE_START[0], carMarker ? carMarker.getLatLng().lng : CFE_START[1]],
             [step.targetLat, step.targetLon]];
     segmentPolyline = L.polyline(line, {
-        color: step.mode === 'walk' ? '#ff7f00' : '#00a651', weight: 5, opacity: 0.9,
-        dashArray: step.mode === 'walk' ? '8 8' : null
+        color: step.mode === 'walk' ? '#2f8a68' : '#0f4a3e', weight: 6, opacity: 0.92, lineCap: 'round',
+        dashArray: step.mode === 'walk' ? '2 10' : null
     }).addTo(navMap);
 
     // los servicios del tramo: el recorrido de la calle y cada medidor numerado
     groupLayer = L.layerGroup().addTo(navMap);
     const mem = step.members || [];
     if (mem.length >= 2) {
-        L.polyline(mem.map(p => [p.lat, p.lon]), { color: '#1F5B51', weight: 3, opacity: 0.55 }).addTo(groupLayer);
+        L.polyline(mem.map(p => [p.lat, p.lon]), { color: '#0F4A3E', weight: 3, opacity: 0.55 }).addTo(groupLayer);
     }
     mem.forEach((p, k) => {
         const done = step.phase === 'reading' && k < step.readIdx;
         const isAlert = (step.alertIdx || []).includes(k);
         L.circleMarker([p.lat, p.lon], {
             radius: k === 0 ? 9 : 6, color: '#fff', weight: 2,
-            fillColor: done ? '#94a3b8' : (isAlert ? '#e31a1c' : (k === 0 ? '#00a651' : '#1F5B51')), fillOpacity: 1
+            fillColor: done ? '#94a3b8' : (isAlert ? '#e31a1c' : (k === 0 ? '#00a651' : '#0F4A3E')), fillOpacity: 1
         }).bindTooltip(String(step.cumBefore + k + 1), { permanent: mem.length <= 25, direction: 'top', className: 'nav-num' })
             .addTo(groupLayer);
     });
     try {
         const b = L.latLngBounds(line.concat(mem.map(p => [p.lat, p.lon])));
-        navMap.fitBounds(b, { padding: [60, 60], maxZoom: 18 });
+        const wide = window.innerWidth >= 900;
+        const sheetEl = document.querySelector('.gmaps-sheet');
+        const sheetH = (!wide && sheetEl) ? sheetEl.offsetHeight : 0;
+        navMap.fitBounds(b, wide
+            ? { paddingTopLeft: [430, 80], paddingBottomRight: [80, 60], maxZoom: 18 }
+            : { paddingTopLeft: [36, 200], paddingBottomRight: [36, sheetH + 30], maxZoom: 18 });
     } catch (e) { }
+}
+
+/* Aviso corto al llegar al inicio de una calle (sin picarle a "Siguiente") */
+function _navArrivalSentence(step) {
+    const calle = step.street ? `calle ${step.street}` : 'la calle';
+    const n = step.groupSize || (step.members ? step.members.length : 0);
+    let s = `Llegaste a ${calle}. Empieza a leer: ${n} ${n === 1 ? 'lectura' : 'lecturas'}`;
+    if (step.firstNum != null) s += `, primero el número ${step.firstNum}`;
+    s += '.';
+    if (step.side === 'pares' || step.side === 'nones') s += ` Del lado de los números ${step.side}.`;
+    return s;
 }
 
 let _lastSpoken = '';
@@ -2836,7 +2954,7 @@ async function updateNavUI(speak, forceSpeak) {
 
     if (modeIcon) {
         const walk = step.mode === 'walk' || step.phase === 'reading';
-        modeIcon.textContent = step.phase === 'reading' ? '📋' : (walk ? '🚶' : '🚗');
+        modeIcon.innerHTML = ICO(step.phase === 'reading' ? 'list' : (walk ? 'walk' : 'car'));
         modeIcon.classList.toggle('is-walk', walk);
     }
     if (stepCounter) stepCounter.textContent = String(Math.min(currentStep + 1, allSteps.length - 1));
@@ -2844,7 +2962,9 @@ async function updateNavUI(speak, forceSpeak) {
     const progWrap = stepCounter && stepCounter.parentElement;
     if (progWrap) {
         const doneReads = step.isReturn ? totalReads : step.cumBefore + (step.phase === 'reading' ? step.readIdx : 0);
-        progWrap.innerHTML = `Calle <strong id="stepCounter">${Math.min(currentStep + 1, allSteps.length - 1)}</strong> de <strong id="totalSteps">${Math.max(1, allSteps.length - 1)}</strong> · ${doneReads} de ${totalReads} lecturas`;
+        progWrap.innerHTML = `<span><strong>${doneReads}</strong> de ${totalReads} lecturas</span><span>Calle <strong id="stepCounter">${Math.min(currentStep + 1, allSteps.length - 1)}</strong> de <strong id="totalSteps">${Math.max(1, allSteps.length - 1)}</strong></span>`;
+        const bar = document.getElementById('navBar');
+        if (bar) bar.style.width = (totalReads ? Math.min(100, 100 * doneReads / totalReads) : 0).toFixed(1) + '%';
     }
     if (navCurrent) navCurrent.textContent = `Día ${currentDay + 1}`;
     const distM = step.osrmDistM != null ? step.osrmDistM : step.gapM;
@@ -2858,7 +2978,7 @@ async function updateNavUI(speak, forceSpeak) {
         targetMarker = null;
         if (step.isReturn) {
             targetMarker = L.circleMarker([step.targetLat, step.targetLon], {
-                radius: 11, color: '#fff', weight: 3, fillColor: '#003087', fillOpacity: 1
+                radius: 11, color: '#fff', weight: 3, fillColor: '#0F4A3E', fillOpacity: 1
             }).addTo(navMap);
         }
     }
@@ -2919,10 +3039,11 @@ function onLocationUpdate(position) {
             const d = haversineKm(here, [step.members[k].lat, step.members[k].lon]) * 1000;
             if (d < bd) { bd = d; bk = k; }
         }
-        if (bd < 30) {               // empieza a leer (sin hablar)
+        if (bd < 30) {               // llegó: empieza a leer y se lo dice en voz alta
             step.phase = 'reading';
             step.readIdx = Math.max(0, bk);
             updateNavUI(false);
+            _navSay(_navArrivalSentence(step));
         }
         return;
     }
@@ -2982,6 +3103,7 @@ async function startGPSNavigation(data) {
         return;
     }
 
+    try { navigator.geolocation && navigator.geolocation.getCurrentPosition(() => {}, () => {}, { maximumAge: 120000, timeout: 30000 }); } catch (e) { }
     navScreen.classList.add('is-open');
     navScreen.style.display = 'block';
     isNavigating = true;
@@ -3002,7 +3124,7 @@ async function startGPSNavigation(data) {
         data.trips.forEach((t, idx) => {
             const opt = document.createElement('option');
             opt.value = idx;
-            opt.textContent = `Día ${idx + 1} (${t.points.length} visitas)`;
+            opt.textContent = `Día ${idx + 1} · ${t.points.length} visitas`;
             daySelect.appendChild(opt);
         });
         daySelect.onchange = () => {
@@ -3050,6 +3172,7 @@ function startDayNavigation(trip) {
         navMap = null;
     }
     carMarker = null;
+    _gpsAccCircle = null;
     targetMarker = null;
     routePolyline = null;
     segmentPolyline = null;
@@ -3065,6 +3188,7 @@ function startDayNavigation(trip) {
     }
 
     navMap = L.map(mapEl, { zoomControl: false });
+    if (window.innerWidth >= 900) L.control.zoom({ position: 'bottomright' }).addTo(navMap);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap'
@@ -3073,7 +3197,7 @@ function startDayNavigation(trip) {
     carMarker = L.marker(CFE_START, {
         icon: L.divIcon({
             className: '',
-            html: '<div style="font-size:36px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))">🚗</div>',
+            html: '<div class="nav-me"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 3 19 20 12 16 5 20 12 3"/></svg></div>',
             iconSize: [40, 40],
             iconAnchor: [20, 20]
         })
@@ -3087,20 +3211,87 @@ function startDayNavigation(trip) {
     setTimeout(refreshMap, 250);
     setTimeout(refreshMap, 500);
 
-    if (navigator.geolocation) {
-        watchId = navigator.geolocation.watchPosition(
-            onLocationUpdate,
-            onLocationError,
-            { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 }
-        );
-    }
+    gpsWatchStart();
 
     updateNavUI(true);
 }
 
-function onLocationError(err) {
-    console.warn('GPS:', err);
+/* ---------- GPS: estado visible, errores explicados y reintento ----------
+   El GPS funciona sin internet, pero la primera ubicación sin datos puede tardar
+   1-3 min (sin ayuda de la red). Antes los errores se ignoraban y la pantalla no
+   decía nada; ahora se muestra el estado y qué hacer. */
+let _gpsHigh = true, _gpsTimeouts = 0, _gpsLastFix = 0, _gpsAccCircle = null, _gpsDeniedShown = false;
+
+function _gpsPill() {
+    let el = document.getElementById('gpsStatus');
+    if (!el) {
+        const host = document.querySelector('.gmaps-sheet') || document.body;
+        el = document.createElement('div');
+        el.id = 'gpsStatus';
+        el.className = 'gps-status';
+        const ref = host.querySelector('.gmaps-dest');
+        host.insertBefore(el, ref || host.firstChild);
+    }
+    return el;
 }
+function gpsStatus(kind, text) {
+    const el = _gpsPill();
+    el.dataset.kind = kind;               // buscando | ok | debil | error
+    el.textContent = text;
+}
+
+function _gpsOnFix(pos) {
+    _gpsTimeouts = 0;
+    _gpsLastFix = Date.now();
+    const acc = Math.round(pos.coords.accuracy || 0);
+    gpsStatus(acc > 60 ? 'debil' : 'ok', acc > 60
+        ? `GPS con señal débil (±${acc} m). Muévete a cielo abierto.`
+        : `GPS activo (±${acc} m)`);
+    onLocationUpdate(pos);                 // primero: centra el mapa
+    try {
+        if (navMap && navMap._loaded && window.L && acc > 0) {
+            const here = [pos.coords.latitude, pos.coords.longitude];
+            if (!_gpsAccCircle) _gpsAccCircle = L.circle(here, { radius: acc, color: '#1a73e8', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(navMap);
+            else _gpsAccCircle.setLatLng(here).setRadius(acc);
+        }
+    } catch (e) { console.warn('GPS círculo', e); }
+}
+
+function onLocationError(err) {
+    console.warn('GPS:', err && err.code, err && err.message);
+    if (!err) return;
+    if (err.code === 1) {                  // PERMISSION_DENIED
+        const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const msg = ios
+            ? 'Sin permiso de ubicación. En el iPhone: Ajustes › Privacidad y seguridad › Localización (activada) › "Sitios web de Safari" (o Chrome) › "Al usar la app" y "Ubicación exacta". Después: Ajustes › Safari › Ubicación › Preguntar o Permitir. Recarga la página.'
+            : 'Sin permiso de ubicación. Activa la ubicación del teléfono y permite la ubicación a este sitio en el navegador (candado junto a la dirección). Recarga la página.';
+        gpsStatus('error', msg);
+        if (!_gpsDeniedShown) { _gpsDeniedShown = true; if (typeof showToast === 'function') showToast('Sin permiso de ubicación: revisa los ajustes del teléfono'); }
+        return;
+    }
+    if (err.code === 3 || err.code === 2) { // TIMEOUT / POSITION_UNAVAILABLE: sigue intentando
+        _gpsTimeouts++;
+        if (Date.now() - _gpsLastFix > 15000) gpsStatus('buscando', navigator.onLine === false
+            ? 'Buscando señal GPS sin datos… la primera ubicación puede tardar de 1 a 3 minutos. Quédate a cielo abierto.'
+            : 'Buscando señal GPS… sal a cielo abierto, lejos de techos.');
+        // si el GPS fino no responde, probar con la ubicación normal del teléfono
+        if (_gpsHigh && _gpsTimeouts >= 2) { _gpsHigh = false; gpsWatchStart(true); }
+    }
+}
+
+function gpsWatchStart(keepMode) {
+    if (!navigator.geolocation) { gpsStatus('error', 'Este navegador no permite usar la ubicación.'); return; }
+    if (!window.isSecureContext) { gpsStatus('error', 'La ubicación solo funciona si la página se abre con https://'); return; }
+    if (!keepMode) { _gpsHigh = true; _gpsTimeouts = 0; _gpsLastFix = 0; }
+    if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (!_gpsLastFix) gpsStatus('buscando', 'Buscando señal GPS…');
+    // primera lectura: acepta una ubicación reciente para mostrar algo rápido
+    navigator.geolocation.getCurrentPosition(_gpsOnFix, onLocationError,
+        { enableHighAccuracy: _gpsHigh, maximumAge: 120000, timeout: 30000 });
+    watchId = navigator.geolocation.watchPosition(_gpsOnFix, onLocationError,
+        { enableHighAccuracy: _gpsHigh, maximumAge: 10000, timeout: 30000 });
+}
+window.gpsWatchStart = gpsWatchStart;
 
 window.stopGPSNavigation = function () {
     isNavigating = false;
@@ -3114,6 +3305,7 @@ window.stopGPSNavigation = function () {
         navMap = null;
     }
     carMarker = null;
+    _gpsAccCircle = null;
     targetMarker = null;
     routePolyline = null;
     segmentPolyline = null;
@@ -3560,6 +3752,11 @@ async function exportResultsReportPDF() {
         para('¿De dónde sale la diferencia?', { bold: true, size: 9 });
         bullets(savings);
     }
+    const aisR = Array.isArray(dec.aislados) ? dec.aislados : [];
+    if (aisR.length) {
+        para('Servicios aislados', { bold: true, size: 9 });
+        bullets(aisR.map(g => (g.servicios || []).map(x => x.direccion || x.rpu).join(', ') + ': ' + (g.sugerencia || '')));
+    }
 
     // ---------- historial ----------
     const hist = Array.isArray(dec.route_history) ? dec.route_history : [];
@@ -3765,7 +3962,7 @@ if (btnBuildTrips) {
 
             if (osrmStatus) {
                 osrmStatus.textContent =
-                    `✅ ${result.total_trips} días | orden: ${result.order_source || '?'} | budget: ${result.budget_source || '?'}`;
+                    `${result.total_trips} días | orden: ${result.order_source || '?'} | budget: ${result.budget_source || '?'}`;
             }
 
             const allTrips = [];
@@ -3819,8 +4016,8 @@ if (btnBuildTrips) {
                 Object.values(window.anomalyAlerts || {}).forEach(list => {
                     if (isSinUsoAlert(list)) nSin++;
                 });
-                osrmStatus.textContent = `✅ ${result.total_trips} días, ${totalPoints} puntos`
-                    + (nAl ? ` | ⚠️ ${nAl} reincidentes` : '')
+                osrmStatus.textContent = `${result.total_trips} días, ${totalPoints} puntos`
+                    + (nAl ? ` · ${nAl} reincidentes` : '')
                     + (nSin ? ` (${nSin} sin uso)` : '');
             }
         } catch (e) {
@@ -3829,7 +4026,7 @@ if (btnBuildTrips) {
             alert(sinServidor
                 ? 'No hay conexión con el servidor del optimizador.\n\nEn campo usa "📲 Abrir ruta guardada" con el archivo que guardaste desde la laptop (Exportar → Ruta para campo).'
                 : 'Error en la optimización: ' + e.message);
-            if (osrmStatus) osrmStatus.textContent = '❌ error';
+            if (osrmStatus) osrmStatus.textContent = 'error de conexión';
             clearLiveLayer();
         } finally {
             btnBuildTrips.disabled = false;
@@ -3868,11 +4065,7 @@ document.getElementById('btnResumeNavigation')?.addEventListener('click', functi
     this.style.display = 'none';
     const btnPause = document.getElementById('btnPauseNavigation');
     if (btnPause) btnPause.style.display = 'block';
-    if (navigator.geolocation) {
-        watchId = navigator.geolocation.watchPosition(onLocationUpdate, () => { }, {
-            enableHighAccuracy: true, maximumAge: 3000, timeout: 10000
-        });
-    }
+    gpsWatchStart();
     updateNavUI(true);
 });
 
@@ -3926,7 +4119,7 @@ if (concurrencyEl) {
         if (mNav) mNav.disabled = !bNav || bNav.disabled;
         if (mPanel) {
             const c = panel.classList.contains('is-collapsed');
-            const html = c ? '<span aria-hidden="true">☰</span><span class="lbl"> Opciones</span>' : '<span aria-hidden="true">✕</span><span class="lbl"> Ver mapa</span>';
+            const html = c ? ICO('menu') + '<span class="lbl"> Opciones</span>' : ICO('x') + '<span class="lbl"> Ver mapa</span>';
             if (mPanel.__h !== html) { mPanel.innerHTML = html; mPanel.__h = html; mPanel.setAttribute('aria-label', c ? 'Opciones' : 'Ver mapa'); }
         }
         if (mActions) mActions.classList.toggle('has-route', !!window.lastRouteData);
@@ -3992,7 +4185,7 @@ console.log('✅ Script CFE Valles (ML) cargado');
             const sub = document.getElementById('rdSub');
             if (sub) {
                 const warn = document.querySelector('#decisionPanel > div[style*="#fffbeb"]');
-                sub.textContent = warn ? '⚠️ hay un aviso' : `${avail.length} ${avail.length === 1 ? 'sección' : 'secciones'}`;
+                sub.textContent = warn ? 'hay un aviso' : `${avail.length} ${avail.length === 1 ? 'sección' : 'secciones'}`;
                 sub.classList.toggle('is-warn', !!warn);
             }
             if (!avail.includes(active) && avail.length) active = avail[0];
@@ -4098,7 +4291,7 @@ function applyFieldRoute(p, opts) {
     }
     const n = p.route.trips.reduce((s, t) => s + ((t.points || []).length), 0);
     if (osrmStatus) {
-        osrmStatus.textContent = `📲 Ruta guardada: ${n} puntos` +
+        osrmStatus.textContent = `Ruta guardada: ${n} puntos` +
             (p.meta && p.meta.tarea ? ` · tarea ${p.meta.tarea}` : '') +
             (p.saved_at ? ` · ${new Date(p.saved_at).toLocaleDateString('es-MX')}` : '');
     }
