@@ -2,7 +2,7 @@
    - La página y las librerías quedan guardadas en el teléfono: si la señal se cae, la app abre igual.
    - Los mosaicos del mapa que ya se vieron se guardan (hasta MAX_TILES) para seguir viéndolos sin señal.
    - El servidor (/optimize) y el ruteo (OSRM) nunca se guardan: siempre van a la red. */
-const VERSION = 'cfe-rutas-v11';
+const VERSION = 'cfe-rutas-v12';
 const APP = VERSION + '-app';
 const LIBS = VERSION + '-libs';
 const TILES = VERSION + '-tiles';

@@ -2959,7 +2959,7 @@ async function updateNavUI(speak, forceSpeak) {
     }
     if (stepCounter) stepCounter.textContent = String(Math.min(currentStep + 1, allSteps.length - 1));
     if (totalSteps) totalSteps.textContent = String(Math.max(1, allSteps.length - 1));
-    const progWrap = stepCounter && stepCounter.parentElement;
+    const progWrap = document.querySelector('.gmaps-progress-txt');   // contenedor fijo (antes se anidaba y repetía el texto)
     if (progWrap) {
         const doneReads = step.isReturn ? totalReads : step.cumBefore + (step.phase === 'reading' ? step.readIdx : 0);
         progWrap.innerHTML = `<span><strong>${doneReads}</strong> de ${totalReads} lecturas</span><span>Calle <strong id="stepCounter">${Math.min(currentStep + 1, allSteps.length - 1)}</strong> de <strong id="totalSteps">${Math.max(1, allSteps.length - 1)}</strong></span>`;
